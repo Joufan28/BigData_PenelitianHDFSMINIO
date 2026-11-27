@@ -1,0 +1,2 @@
+Belum ditemukan record benchmark history.
+Jalankan benchmark_history.py terlebih dahulu.

@@ -1,0 +1,5 @@
+﻿run_id,system,system_label,rows,distinct_ids,probability_sum,probability_avg,passed
+run_002,iceberg,MinIO + Iceberg,1117957,1117957,563987.3100000306,0.5044803243774407,True
+run_002,parquet,HDFS + Parquet,1117957,1117957,563987.3100000353,0.504480324377445,True
+run_003,iceberg,MinIO + Iceberg,1117957,1117957,563987.3100000306,0.5044803243774407,True
+run_003,parquet,HDFS + Parquet,1117957,1117957,563987.3100000353,0.504480324377445,True

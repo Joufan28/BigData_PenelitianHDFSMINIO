@@ -1,0 +1,6 @@
+﻿query,query_label,iceberg_median_seconds,parquet_median_seconds,iceberg_faster_percent,faster_system
+correlation,Correlation,2.300792877999811,1.3866885259999435,-65.91994776481657,parquet
+count_all,Count All,0.12656425100021806,0.06036405799977729,-109.66822840287679,parquet
+feature_summary,Feature Summary,2.9510475629999746,1.4659196939996946,-101.31031563865392,parquet
+monsoon_group,Monsoon Group,0.36693135199993776,0.1538571129999582,-138.48839019879273,parquet
+probability_avg,Probability Average,0.20772395499989216,0.06758631500042611,-207.34617651307445,parquet

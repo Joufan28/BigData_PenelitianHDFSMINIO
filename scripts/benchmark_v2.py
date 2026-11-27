@@ -3,6 +3,7 @@ import sys
 import json
 import time
 import traceback
+import statistics
 from datetime import datetime, timezone
 
 from pyspark.sql import SparkSession, functions as F
@@ -14,9 +15,9 @@ from pyspark.sql.types import (
     DoubleType,
 )
 
-# ============================================================
+# ============
 # KONFIGURASI
-# ============================================================
+# ============
 
 INPUT = "/app/data/raw/train.csv"
 
@@ -31,6 +32,27 @@ RUN_MODE = None
 RESULT_FILE = None
 
 EXPECTED_ROWS = 1_117_957
+
+# Jumlah baris untuk setiap skenario perubahan data.
+# Bisa dioverride melalui environment variable CHANGE_COUNTS.
+DEFAULT_CHANGE_COUNTS = [
+    1,
+    round(EXPECTED_ROWS * 0.001),  # 0,1%
+    round(EXPECTED_ROWS * 0.01),    # 1%
+    round(EXPECTED_ROWS * 0.05),    # 5%
+    round(EXPECTED_ROWS * 0.10),    # 10%
+]
+
+CHANGE_COUNTS = [
+    int(value.strip())
+    for value in os.getenv(
+        "CHANGE_COUNTS",
+        ",".join(map(str, DEFAULT_CHANGE_COUNTS)),
+    ).split(",")
+    if value.strip()
+]
+
+UPDATE_VALUE = 0.999999
 
 FEATURES = [
     "MonsoonIntensity",
@@ -322,7 +344,26 @@ def validate_data(spark):
 # MODE BENCHMARK ANALITIK
 # ============================================================
 
+
 def analytics_queries(df):
+    # Statistik deskriptif untuk seluruh 20 faktor risiko.
+    feature_aggregations = []
+
+    for feature in FEATURES:
+        feature_aggregations.extend([
+            F.avg(feature).alias(f"{feature}_avg"),
+            F.min(feature).alias(f"{feature}_min"),
+            F.max(feature).alias(f"{feature}_max"),
+            F.stddev(feature).alias(f"{feature}_stddev"),
+        ])
+
+    feature_aggregations.extend([
+        F.avg("FloodProbability").alias("probability_avg"),
+        F.min("FloodProbability").alias("probability_min"),
+        F.max("FloodProbability").alias("probability_max"),
+        F.stddev("FloodProbability").alias("probability_stddev"),
+    ])
+
     return {
         "count_all": lambda: df.count(),
 
@@ -343,22 +384,16 @@ def analytics_queries(df):
         ),
 
         "feature_summary": lambda: (
-            df.agg(
-                F.avg("MonsoonIntensity").alias("monsoon_avg"),
-                F.avg("Urbanization").alias("urbanization_avg"),
-                F.avg("Deforestation").alias("deforestation_avg"),
-                F.avg("FloodProbability").alias("probability_avg"),
-                F.min("FloodProbability").alias("probability_min"),
-                F.max("FloodProbability").alias("probability_max"),
-            ).first()
+            df.agg(*feature_aggregations).first()
         ),
 
-        "correlation": lambda: (
-            df.stat.corr(
-                "MonsoonIntensity",
-                "FloodProbability",
+        "correlation": lambda: [
+            (
+                feature,
+                df.stat.corr(feature, "FloodProbability")
             )
-        ),
+            for feature in FEATURES
+        ],
     }
 
 
@@ -416,96 +451,30 @@ def benchmark_analytics(spark):
 # MODE PERUBAHAN DATA
 # ============================================================
 
-def change_test(spark, system, operation):
+
+# ============================================================
+# MODE PERUBAHAN DATA BERTINGKAT
+# ============================================================
+
+def target_predicate(min_id, change_rows):
     """
-    Uji INSERT, UPDATE, DELETE.
-
-    UPDATE dan DELETE Parquet ditulis ke staging directory.
-    Setelah penulisan berhasil, direktori sumber diganti.
+    Target deterministik berdasarkan rentang ID.
     """
+    return (
+        (F.col("id") >= min_id)
+        & (F.col("id") < min_id + change_rows)
+    )
 
-    if operation not in ("insert", "update", "delete"):
-        raise ValueError(
-            f"Operasi tidak dikenal: {operation}"
-        )
 
-    suffix = f"{system}_{operation}"
-    table = f"lake.banjir.test_{suffix}"
-    path = f"{HDFS_CHANGES}/{suffix}"
-    temp_path = f"{path}_tmp"
-
-    source = read_source(spark)
-
-    # Siapkan dataset terisolasi untuk setiap operasi.
+def cleanup_change_test(spark, system, table, path, temp_path):
+    """
+    Membersihkan tabel atau direktori pengujian.
+    Dipanggil juga ketika pengujian mengalami error.
+    """
     if system == "iceberg":
-        (
-            source.writeTo(table)
-            .using("iceberg")
-            .tableProperty("format-version", "2")
-            .createOrReplace()
-        )
-        df = spark.table(table)
-
-    elif system == "parquet":
-        source.write.mode("overwrite").parquet(path)
-        df = spark.read.parquet(path)
+        spark.sql(f"DROP TABLE IF EXISTS {table}")
 
     else:
-        raise ValueError(
-            f"Sistem tidak dikenal: {system}"
-        )
-
-    before = df.count()
-
-    first = (
-        df.select("id", "FloodProbability")
-        .orderBy("id")
-        .first()
-    )
-
-    max_id = df.agg(F.max("id")).first()[0]
-
-    if first is None or max_id is None:
-        raise RuntimeError("Dataset uji kosong.")
-
-    test_id = int(first["id"])
-    new_id = int(max_id) + 1
-    original_probability = float(first["FloodProbability"])
-
-    update_value = (
-        0.501
-        if abs(original_probability - 0.5) < 1e-12
-        else 0.5
-    )
-
-    start = time.perf_counter()
-
-    if system == "iceberg":
-        if operation == "insert":
-            (
-                df.where(F.col("id") == test_id)
-                .withColumn(
-                    "id",
-                    F.lit(new_id).cast("long"),
-                )
-                .writeTo(table)
-                .append()
-            )
-
-        elif operation == "update":
-            spark.sql(
-                f"UPDATE {table} "
-                f"SET FloodProbability = {update_value} "
-                f"WHERE id = {test_id}"
-            )
-
-        elif operation == "delete":
-            spark.sql(
-                f"DELETE FROM {table} "
-                f"WHERE id = {test_id}"
-            )
-
-    elif system == "parquet":
         jvm = spark._jvm
         conf = spark._jsc.hadoopConfiguration()
 
@@ -513,155 +482,542 @@ def change_test(spark, system, operation):
         temp = jvm.org.apache.hadoop.fs.Path(temp_path)
         fs = original.getFileSystem(conf)
 
-        # Bersihkan staging yang tersisa.
-        if fs.exists(temp) and not fs.delete(temp, True):
+        if fs.exists(original):
+            fs.delete(original, True)
+
+        if fs.exists(temp):
+            fs.delete(temp, True)
+
+
+def change_test(
+    spark,
+    system,
+    operation,
+    change_rows,
+    min_id,
+    max_id,
+    sample_type,
+    repeat,
+):
+    """
+    Satu percobaan benchmark perubahan data.
+
+    sample_type:
+        warmup      = pengujian pemanasan, tidak masuk median
+        measurement = pengujian utama
+
+    Setiap percobaan menggunakan dataset awal yang baru.
+    """
+
+    if operation not in ("insert", "update", "delete"):
+        raise ValueError(f"Operasi tidak dikenal: {operation}")
+
+    if system not in ("iceberg", "parquet"):
+        raise ValueError(f"Sistem tidak dikenal: {system}")
+
+    if sample_type not in ("warmup", "measurement"):
+        raise ValueError(
+            f"Jenis sampel tidak dikenal: {sample_type}"
+        )
+
+    # Identitas unik untuk setiap percobaan.
+    suffix = (
+        f"{RUN_ID}_{system}_{operation}_"
+        f"{change_rows}_{sample_type}_{repeat}"
+    )
+
+    table = f"lake.banjir.change_{suffix}"
+
+    path = (
+        f"{HDFS_CHANGES}/{RUN_ID}/"
+        f"{system}_{operation}_{change_rows}_"
+        f"{sample_type}_{repeat}"
+    )
+
+    temp_path = f"{path}_tmp"
+
+    insert_df = None
+
+    try:
+        source = read_source(spark)
+
+        # ----------------------------------------------------
+        # 1. Persiapan dataset awal di luar timer
+        # ----------------------------------------------------
+
+        if system == "iceberg":
+            (
+                source.writeTo(table)
+                .using("iceberg")
+                .tableProperty("format-version", "2")
+                .createOrReplace()
+            )
+
+            df = spark.table(table)
+
+        else:
+            source.write.mode("overwrite").parquet(path)
+            df = spark.read.parquet(path)
+
+        before = df.count()
+
+        if before != EXPECTED_ROWS:
             raise RuntimeError(
-                f"Gagal membersihkan staging: {temp_path}"
+                f"Dataset awal {system} tidak sesuai: "
+                f"{before} baris."
+            )
+
+        predicate = target_predicate(min_id, change_rows)
+
+        target_count = df.where(predicate).count()
+
+        if target_count != change_rows:
+            raise RuntimeError(
+                f"Target {system}/{operation} tidak sesuai: "
+                f"diminta={change_rows}, "
+                f"ditemukan={target_count}"
+            )
+
+        # Persiapan data INSERT dilakukan sebelum timer.
+        if operation == "insert":
+            insert_df = (
+                source.where(predicate)
+                .withColumn(
+                    "id",
+                    (
+                        F.col("id")
+                        - F.lit(min_id)
+                        + F.lit(max_id + 1)
+                    ).cast("long"),
+                )
+                .cache()
+            )
+
+            prepared_insert_rows = insert_df.count()
+
+            if prepared_insert_rows != change_rows:
+                raise RuntimeError(
+                    "Jumlah data INSERT yang disiapkan tidak sesuai."
+                )
+
+        # Pastikan nilai UPDATE belum digunakan oleh target.
+        if operation == "update":
+            collision_count = (
+                df.where(
+                    predicate
+                    & (
+                        F.col("FloodProbability")
+                        == UPDATE_VALUE
+                    )
+                )
+                .count()
+            )
+
+            if collision_count != 0:
+                raise RuntimeError(
+                    "UPDATE_VALUE sudah digunakan oleh "
+                    "sebagian data target."
+                )
+
+        # ----------------------------------------------------
+        # 2. Eksekusi operasi, mulai timer
+        # ----------------------------------------------------
+
+        start = time.perf_counter()
+
+        if system == "iceberg":
+
+            if operation == "insert":
+                insert_df.writeTo(table).append()
+
+            elif operation == "update":
+                spark.sql(
+                    f"""
+                    UPDATE {table}
+                    SET FloodProbability = {UPDATE_VALUE}
+                    WHERE id >= {min_id}
+                      AND id < {min_id + change_rows}
+                    """
+                )
+
+            elif operation == "delete":
+                spark.sql(
+                    f"""
+                    DELETE FROM {table}
+                    WHERE id >= {min_id}
+                      AND id < {min_id + change_rows}
+                    """
+                )
+
+        else:
+            jvm = spark._jvm
+            conf = spark._jsc.hadoopConfiguration()
+
+            original = jvm.org.apache.hadoop.fs.Path(path)
+            temp = jvm.org.apache.hadoop.fs.Path(temp_path)
+            fs = original.getFileSystem(conf)
+
+            if fs.exists(temp):
+                if not fs.delete(temp, True):
+                    raise RuntimeError(
+                        f"Gagal membersihkan staging: {temp_path}"
+                    )
+
+            if operation == "insert":
+
+                insert_df.write.mode("append").parquet(path)
+
+            else:
+
+                if operation == "update":
+                    changed_df = df.withColumn(
+                        "FloodProbability",
+                        F.when(
+                            predicate,
+                            F.lit(UPDATE_VALUE),
+                        ).otherwise(
+                            F.col("FloodProbability")
+                        ),
+                    )
+
+                else:
+                    changed_df = df.where(~predicate)
+
+                # Tulis hasil perubahan ke staging.
+                changed_df.write.mode("overwrite").parquet(
+                    temp_path
+                )
+
+                if not fs.exists(temp):
+                    raise RuntimeError(
+                        f"Staging tidak ditemukan: {temp_path}"
+                    )
+
+                # Ganti direktori setelah penulisan staging selesai.
+                if fs.exists(original):
+                    if not fs.delete(original, True):
+                        raise RuntimeError(
+                            f"Gagal menghapus direktori lama: {path}"
+                        )
+
+                if not fs.rename(temp, original):
+                    raise RuntimeError(
+                        f"Gagal mengganti direktori: {path}"
+                    )
+
+        elapsed = time.perf_counter() - start
+
+        # ----------------------------------------------------
+        # 3. Validasi hasil di luar timer
+        # ----------------------------------------------------
+
+        if system == "iceberg":
+            result_df = spark.table(table)
+        else:
+            result_df = spark.read.parquet(path)
+
+        after = result_df.count()
+
+        if operation == "insert":
+            expected_rows = before + change_rows
+
+        elif operation == "delete":
+            expected_rows = before - change_rows
+
+        else:
+            expected_rows = before
+
+        if after != expected_rows:
+            raise RuntimeError(
+                f"{system}/{operation}: jumlah baris tidak sesuai. "
+                f"Sebelum={before}, sesudah={after}, "
+                f"seharusnya={expected_rows}"
             )
 
         if operation == "insert":
-            (
-                df.where(F.col("id") == test_id)
-                .withColumn(
-                    "id",
-                    F.lit(new_id).cast("long"),
+
+            validated_rows = (
+                result_df.where(
+                    (F.col("id") > max_id)
+                    & (F.col("id") <= max_id + change_rows)
                 )
-                .write.mode("append")
-                .parquet(path)
+                .count()
             )
+
+            if validated_rows != change_rows:
+                raise RuntimeError(
+                    f"Validasi INSERT gagal: "
+                    f"{validated_rows}/{change_rows} baris."
+                )
+
+        elif operation == "update":
+
+            validated_rows = (
+                result_df.where(
+                    predicate
+                    & (
+                        F.col("FloodProbability")
+                        == UPDATE_VALUE
+                    )
+                )
+                .count()
+            )
+
+            if validated_rows != change_rows:
+                raise RuntimeError(
+                    f"Validasi UPDATE gagal: "
+                    f"{validated_rows}/{change_rows} baris."
+                )
 
         else:
-            if operation == "update":
-                changed_df = df.withColumn(
-                    "FloodProbability",
-                    F.when(
-                        F.col("id") == test_id,
-                        F.lit(update_value),
-                    ).otherwise(F.col("FloodProbability")),
-                )
-            else:
-                changed_df = df.where(
-                    F.col("id") != test_id
-                )
 
-            # Tulis ke lokasi berbeda untuk menghindari
-            # SparkFileNotFoundException.
-            changed_df.write.mode("overwrite").parquet(
-                temp_path
+            remaining_rows = (
+                result_df.where(predicate).count()
             )
 
-            if not fs.exists(temp):
+            validated_rows = change_rows - remaining_rows
+
+            if remaining_rows != 0:
                 raise RuntimeError(
-                    f"Hasil staging tidak ditemukan: {temp_path}"
+                    f"Validasi DELETE gagal: "
+                    f"{remaining_rows} baris target "
+                    "masih ditemukan."
                 )
 
-            if fs.exists(original):
-                if not fs.delete(original, True):
-                    raise RuntimeError(
-                        f"Gagal menghapus direktori lama: {path}"
-                    )
+        change_percent = (
+            change_rows / EXPECTED_ROWS
+        ) * 100
 
-            if not fs.rename(temp, original):
-                raise RuntimeError(
-                    f"Gagal memindahkan staging ke: {path}"
-                )
+        record = {
+            "operation": operation,
+            "system": system,
+            "sample_type": sample_type,
+            "repeat": repeat,
+            "scenario_rows": change_rows,
+            "change_percent": round(change_percent, 6),
+            "seconds": elapsed,
+            "rows_before": before,
+            "rows_after": after,
+            "expected_rows_after": expected_rows,
+            "validated_changed_rows": validated_rows,
+            "passed": True,
+            "note": (
+                "Dataset awal disiapkan sebelum timer. "
+                "Validasi dilakukan setelah timer. "
+                "Parquet UPDATE/DELETE menggunakan staging "
+                "dan penggantian direktori."
+            ),
+        }
 
-    elapsed = time.perf_counter() - start
+        save_result(record)
 
-    # Validasi dilakukan setelah timer berhenti.
-    if system == "iceberg":
-        result_df = spark.table(table)
-    else:
-        result_df = spark.read.parquet(path)
+        return elapsed
 
-    after = result_df.count()
+    finally:
+        # Cache data INSERT harus dilepas.
+        if insert_df is not None:
+            insert_df.unpersist()
 
-    if operation == "insert":
-        expected_rows = before + 1
-    elif operation == "delete":
-        expected_rows = before - 1
-    else:
-        expected_rows = before
-
-    if after != expected_rows:
-        raise RuntimeError(
-            f"{system}/{operation}: jumlah baris salah; "
-            f"sebelum={before}, sesudah={after}, "
-            f"seharusnya={expected_rows}"
+        # Bersihkan tabel/direktori meskipun terjadi error.
+        cleanup_change_test(
+            spark,
+            system,
+            table,
+            path,
+            temp_path,
         )
-
-    changed = result_df.where(
-        F.col("id") == test_id
-    ).first()
-
-    inserted_id_count = None
-    final_probability = None
-
-    if operation == "insert":
-        inserted_id_count = (
-            result_df.where(F.col("id") == new_id).count()
-        )
-
-        if inserted_id_count != 1:
-            raise RuntimeError(
-                f"Validasi INSERT gagal: ID {new_id} "
-                f"ditemukan {inserted_id_count} kali."
-            )
-
-    elif operation == "update":
-        if (
-            changed is None
-            or abs(
-                float(changed["FloodProbability"])
-                - update_value
-            ) > 1e-12
-            or abs(
-                original_probability - update_value
-            ) <= 1e-12
-        ):
-            raise RuntimeError("Validasi UPDATE gagal.")
-
-        final_probability = float(
-            changed["FloodProbability"]
-        )
-
-    elif operation == "delete":
-        if changed is not None:
-            raise RuntimeError("Validasi DELETE gagal.")
-
-    save_result({
-        "operation": operation,
-        "system": system,
-        "seconds": elapsed,
-        "rows_before": before,
-        "rows_after": after,
-        "test_id": test_id,
-        "inserted_id": (
-            new_id if operation == "insert" else None
-        ),
-        "inserted_id_count": inserted_id_count,
-        "original_probability": (
-            original_probability
-            if operation == "update"
-            else None
-        ),
-        "updated_probability": final_probability,
-        "passed": True,
-        "note": (
-            "Validasi di luar timer. UPDATE/DELETE Parquet "
-            "menggunakan staging directory."
-        ),
-    })
 
 
 def run_changes(spark):
-    for system in ("iceberg", "parquet"):
-        for operation in ("insert", "update", "delete"):
+
+    # Jumlah pengulangan dan warm-up bisa diatur melalui
+    # environment variable.
+    warmup_count = int(os.getenv("CHANGE_WARMUPS", "1"))
+    repeat_count = int(os.getenv("CHANGE_REPEATS", "5"))
+
+    if warmup_count < 0:
+        raise ValueError("CHANGE_WARMUPS tidak boleh negatif.")
+
+    if repeat_count < 1:
+        raise ValueError("CHANGE_REPEATS minimal 1.")
+
+    print("=" * 65, flush=True)
+    print("BENCHMARK INSERT / UPDATE / DELETE", flush=True)
+    print(f"Skala pengujian : {CHANGE_COUNTS}", flush=True)
+    print(f"Warm-up         : {warmup_count}", flush=True)
+    print(f"Pengulangan     : {repeat_count}", flush=True)
+    print("=" * 65, flush=True)
+
+    # Pastikan penyimpanan utama masih konsisten.
+    validate_data(spark)
+
+    # Periksa ID dataset.
+    source = read_source(spark)
+
+    stats = source.agg(
+        F.count("*").alias("rows"),
+        F.countDistinct("id").alias("distinct_ids"),
+        F.min("id").alias("min_id"),
+        F.max("id").alias("max_id"),
+    ).first()
+
+    total_rows = int(stats["rows"])
+    distinct_ids = int(stats["distinct_ids"])
+    min_id = int(stats["min_id"])
+    max_id = int(stats["max_id"])
+
+    if total_rows != EXPECTED_ROWS:
+        raise RuntimeError(
+            f"Jumlah data sumber salah: {total_rows}"
+        )
+
+    if distinct_ids != total_rows:
+        raise RuntimeError("ID dataset tidak unik.")
+
+    if max_id - min_id + 1 != total_rows:
+        raise RuntimeError(
+            "ID dataset tidak berurutan tanpa celah. "
+            "Benchmark dibatalkan."
+        )
+
+    for change_rows in CHANGE_COUNTS:
+        if change_rows <= 0 or change_rows > EXPECTED_ROWS:
+            raise ValueError(
+                f"Skala perubahan tidak valid: {change_rows}"
+            )
+
+    operations = ("insert", "update", "delete")
+    systems = ("iceberg", "parquet")
+
+    # --------------------------------------------------------
+    # Jalankan setiap kombinasi skenario
+    # --------------------------------------------------------
+
+    for scale_index, change_rows in enumerate(CHANGE_COUNTS):
+
+        for operation_index, operation in enumerate(operations):
+
+            print("\n" + "=" * 65, flush=True)
             print(
-                f"Perubahan data: {system}/{operation}",
+                f"SKENARIO: {operation.upper()} "
+                f"{change_rows:,} BARIS",
                 flush=True,
             )
-            change_test(spark, system, operation)
+            print("=" * 65, flush=True)
+
+            # Bergantian agar satu sistem tidak selalu
+            # mendapat urutan pengujian pertama.
+            base_order = (
+                ("iceberg", "parquet")
+                if (scale_index + operation_index) % 2 == 0
+                else ("parquet", "iceberg")
+            )
+
+            # ------------------------------------------------
+            # 1. Warm-up
+            # ------------------------------------------------
+
+            for warmup_index in range(1, warmup_count + 1):
+
+                warmup_order = (
+                    base_order
+                    if warmup_index % 2 == 1
+                    else tuple(reversed(base_order))
+                )
+
+                for system in warmup_order:
+
+                    print(
+                        f"WARM-UP {system}/{operation}: "
+                        f"{change_rows:,} baris",
+                        flush=True,
+                    )
+
+                    change_test(
+                        spark=spark,
+                        system=system,
+                        operation=operation,
+                        change_rows=change_rows,
+                        min_id=min_id,
+                        max_id=max_id,
+                        sample_type="warmup",
+                        repeat=warmup_index,
+                    )
+
+            # ------------------------------------------------
+            # 2. Pengukuran utama
+            # ------------------------------------------------
+
+            samples = {
+                "iceberg": [],
+                "parquet": [],
+            }
+
+            for repeat in range(1, repeat_count + 1):
+
+                # Urutan sistem dibalik setiap pengulangan.
+                measurement_order = (
+                    base_order
+                    if repeat % 2 == 1
+                    else tuple(reversed(base_order))
+                )
+
+                for system in measurement_order:
+
+                    print(
+                        f"MEASUREMENT {repeat}/{repeat_count} "
+                        f"{system}/{operation}: "
+                        f"{change_rows:,} baris",
+                        flush=True,
+                    )
+
+                    elapsed = change_test(
+                        spark=spark,
+                        system=system,
+                        operation=operation,
+                        change_rows=change_rows,
+                        min_id=min_id,
+                        max_id=max_id,
+                        sample_type="measurement",
+                        repeat=repeat,
+                    )
+
+                    samples[system].append(elapsed)
+
+            # ------------------------------------------------
+            # 3. Hitung median dan simpan ringkasan
+            # ------------------------------------------------
+
+            for system in systems:
+
+                system_samples = samples[system]
+
+                median_seconds = statistics.median(
+                    system_samples
+                )
+
+                save_result({
+                    "operation": f"{operation}_summary",
+                    "system": system,
+                    "scenario_rows": change_rows,
+                    "change_percent": round(
+                        (change_rows / EXPECTED_ROWS) * 100,
+                        6,
+                    ),
+                    "repeat_count": repeat_count,
+                    "samples_seconds": system_samples,
+                    "median_seconds": median_seconds,
+                    "passed": True,
+                    "note": (
+                        "Median dihitung dari pengukuran utama. "
+                        "Warm-up tidak dimasukkan."
+                    ),
+                })
+
+    print("\n" + "=" * 65, flush=True)
+    print("BENCHMARK PERUBAHAN DATA SELESAI.", flush=True)
+    print("=" * 65, flush=True)
+
 
 
 # ============================================================

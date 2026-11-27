@@ -1,4 +1,3 @@
-
 FROM apache/spark:3.5.9-scala2.12-java17-python3-ubuntu
 
 USER root

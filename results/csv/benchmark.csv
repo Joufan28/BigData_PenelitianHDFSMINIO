@@ -1,0 +1,61 @@
+﻿median_seconds,mode,operation,passed,query,repeat,run_id,samples_seconds,seconds,source_file,source_line,system,test_type,timestamp_utc
+,benchmark,analytics,True,count_all,1,run_003,,0.14088424900000973,run_003.jsonl,1,iceberg,benchmark,2026-11-27T10:53:22.747051+00:00
+,benchmark,analytics,True,count_all,2,run_003,,0.11025721400073962,run_003.jsonl,2,iceberg,benchmark,2026-11-27T10:53:22.857615+00:00
+,benchmark,analytics,True,count_all,3,run_003,,0.1127204280001024,run_003.jsonl,3,iceberg,benchmark,2026-11-27T10:53:22.970524+00:00
+,benchmark,analytics,True,count_all,4,run_003,,0.10012273699976504,run_003.jsonl,4,iceberg,benchmark,2026-11-27T10:53:23.070865+00:00
+,benchmark,analytics,True,count_all,5,run_003,,0.10659833100180549,run_003.jsonl,5,iceberg,benchmark,2026-11-27T10:53:23.177696+00:00
+0.11025721400073962,benchmark,analytics_summary,True,count_all,,run_003,"[0.14088424900000973, 0.11025721400073962, 0.1127204280001024, 0.10012273699976504, 0.10659833100180549]",,run_003.jsonl,6,iceberg,benchmark,2026-11-27T10:53:23.177907+00:00
+,benchmark,analytics,True,probability_avg,1,run_003,,0.23333979100061697,run_003.jsonl,7,iceberg,benchmark,2026-11-27T10:53:24.414518+00:00
+,benchmark,analytics,True,probability_avg,2,run_003,,0.24979673300003924,run_003.jsonl,8,iceberg,benchmark,2026-11-27T10:53:24.664471+00:00
+,benchmark,analytics,True,probability_avg,3,run_003,,0.21238217399877612,run_003.jsonl,9,iceberg,benchmark,2026-11-27T10:53:24.877160+00:00
+,benchmark,analytics,True,probability_avg,4,run_003,,0.18237034199955815,run_003.jsonl,10,iceberg,benchmark,2026-11-27T10:53:25.059670+00:00
+,benchmark,analytics,True,probability_avg,5,run_003,,0.1730532889996539,run_003.jsonl,11,iceberg,benchmark,2026-11-27T10:53:25.232898+00:00
+0.21238217399877612,benchmark,analytics_summary,True,probability_avg,,run_003,"[0.23333979100061697, 0.24979673300003924, 0.21238217399877612, 0.18237034199955815, 0.1730532889996539]",,run_003.jsonl,12,iceberg,benchmark,2026-11-27T10:53:25.233396+00:00
+,benchmark,analytics,True,monsoon_group,1,run_003,,0.3886723590003385,run_003.jsonl,13,iceberg,benchmark,2026-11-27T10:53:26.503840+00:00
+,benchmark,analytics,True,monsoon_group,2,run_003,,0.33261671000036586,run_003.jsonl,14,iceberg,benchmark,2026-11-27T10:53:26.836663+00:00
+,benchmark,analytics,True,monsoon_group,3,run_003,,0.3252725250004005,run_003.jsonl,15,iceberg,benchmark,2026-11-27T10:53:27.162190+00:00
+,benchmark,analytics,True,monsoon_group,4,run_003,,0.39800162599931355,run_003.jsonl,16,iceberg,benchmark,2026-11-27T10:53:27.560562+00:00
+,benchmark,analytics,True,monsoon_group,5,run_003,,0.32959170499998436,run_003.jsonl,17,iceberg,benchmark,2026-11-27T10:53:27.890356+00:00
+0.33261671000036586,benchmark,analytics_summary,True,monsoon_group,,run_003,"[0.3886723590003385, 0.33261671000036586, 0.3252725250004005, 0.39800162599931355, 0.32959170499998436]",,run_003.jsonl,18,iceberg,benchmark,2026-11-27T10:53:27.890572+00:00
+,benchmark,analytics,True,feature_summary,1,run_003,,2.936774731000696,run_003.jsonl,19,iceberg,benchmark,2026-11-27T10:53:34.735500+00:00
+,benchmark,analytics,True,feature_summary,2,run_003,,2.7797604850002244,run_003.jsonl,20,iceberg,benchmark,2026-11-27T10:53:37.515477+00:00
+,benchmark,analytics,True,feature_summary,3,run_003,,2.7202165440012323,run_003.jsonl,21,iceberg,benchmark,2026-11-27T10:53:40.235840+00:00
+,benchmark,analytics,True,feature_summary,4,run_003,,2.763350580000406,run_003.jsonl,22,iceberg,benchmark,2026-11-27T10:53:42.999339+00:00
+,benchmark,analytics,True,feature_summary,5,run_003,,2.6524219940001785,run_003.jsonl,23,iceberg,benchmark,2026-11-27T10:53:45.651966+00:00
+2.763350580000406,benchmark,analytics_summary,True,feature_summary,,run_003,"[2.936774731000696, 2.7797604850002244, 2.7202165440012323, 2.763350580000406, 2.6524219940001785]",,run_003.jsonl,24,iceberg,benchmark,2026-11-27T10:53:45.652103+00:00
+,benchmark,analytics,True,correlation,1,run_003,,2.4634208980005496,run_003.jsonl,25,iceberg,benchmark,2026-11-27T10:53:51.240124+00:00
+,benchmark,analytics,True,correlation,2,run_003,,2.4641186839999136,run_003.jsonl,26,iceberg,benchmark,2026-11-27T10:53:53.704445+00:00
+,benchmark,analytics,True,correlation,3,run_003,,2.327941819999978,run_003.jsonl,27,iceberg,benchmark,2026-11-27T10:53:56.032545+00:00
+,benchmark,analytics,True,correlation,4,run_003,,2.186078861999704,run_003.jsonl,28,iceberg,benchmark,2026-11-27T10:53:58.219321+00:00
+,benchmark,analytics,True,correlation,5,run_003,,2.1770250519984984,run_003.jsonl,29,iceberg,benchmark,2026-11-27T10:54:00.396514+00:00
+2.327941819999978,benchmark,analytics_summary,True,correlation,,run_003,"[2.4634208980005496, 2.4641186839999136, 2.327941819999978, 2.186078861999704, 2.1770250519984984]",,run_003.jsonl,30,iceberg,benchmark,2026-11-27T10:54:00.396703+00:00
+,benchmark,analytics,True,count_all,1,run_003,,0.07702133299972047,run_003.jsonl,31,parquet,benchmark,2026-11-27T10:54:01.577966+00:00
+,benchmark,analytics,True,count_all,2,run_003,,0.07529313899976842,run_003.jsonl,32,parquet,benchmark,2026-11-27T10:54:01.653597+00:00
+,benchmark,analytics,True,count_all,3,run_003,,0.08355833499990695,run_003.jsonl,33,parquet,benchmark,2026-11-27T10:54:01.737392+00:00
+,benchmark,analytics,True,count_all,4,run_003,,0.06882635000147275,run_003.jsonl,34,parquet,benchmark,2026-11-27T10:54:01.806414+00:00
+,benchmark,analytics,True,count_all,5,run_003,,0.07086912000158918,run_003.jsonl,35,parquet,benchmark,2026-11-27T10:54:01.877501+00:00
+0.07529313899976842,benchmark,analytics_summary,True,count_all,,run_003,"[0.07702133299972047, 0.07529313899976842, 0.08355833499990695, 0.06882635000147275, 0.07086912000158918]",,run_003.jsonl,36,parquet,benchmark,2026-11-27T10:54:01.877770+00:00
+,benchmark,analytics,True,probability_avg,1,run_003,,0.08935252199989918,run_003.jsonl,37,parquet,benchmark,2026-11-27T10:54:02.227738+00:00
+,benchmark,analytics,True,probability_avg,2,run_003,,0.07811139299883507,run_003.jsonl,38,parquet,benchmark,2026-11-27T10:54:02.306028+00:00
+,benchmark,analytics,True,probability_avg,3,run_003,,0.08845435600051132,run_003.jsonl,39,parquet,benchmark,2026-11-27T10:54:02.394628+00:00
+,benchmark,analytics,True,probability_avg,4,run_003,,0.07836033400053566,run_003.jsonl,40,parquet,benchmark,2026-11-27T10:54:02.473134+00:00
+,benchmark,analytics,True,probability_avg,5,run_003,,0.07116278499961481,run_003.jsonl,41,parquet,benchmark,2026-11-27T10:54:02.544539+00:00
+0.07836033400053566,benchmark,analytics_summary,True,probability_avg,,run_003,"[0.08935252199989918, 0.07811139299883507, 0.08845435600051132, 0.07836033400053566, 0.07116278499961481]",,run_003.jsonl,42,parquet,benchmark,2026-11-27T10:54:02.545020+00:00
+,benchmark,analytics,True,monsoon_group,1,run_003,,0.16496568599905004,run_003.jsonl,43,parquet,benchmark,2026-11-27T10:54:03.024650+00:00
+,benchmark,analytics,True,monsoon_group,2,run_003,,0.18023558700042486,run_003.jsonl,44,parquet,benchmark,2026-11-27T10:54:03.205029+00:00
+,benchmark,analytics,True,monsoon_group,3,run_003,,0.17303600499872118,run_003.jsonl,45,parquet,benchmark,2026-11-27T10:54:03.378235+00:00
+,benchmark,analytics,True,monsoon_group,4,run_003,,0.15439021499878436,run_003.jsonl,46,parquet,benchmark,2026-11-27T10:54:03.532796+00:00
+,benchmark,analytics,True,monsoon_group,5,run_003,,0.16143485499924282,run_003.jsonl,47,parquet,benchmark,2026-11-27T10:54:03.694415+00:00
+0.16496568599905004,benchmark,analytics_summary,True,monsoon_group,,run_003,"[0.16496568599905004, 0.18023558700042486, 0.17303600499872118, 0.15439021499878436, 0.16143485499924282]",,run_003.jsonl,48,parquet,benchmark,2026-11-27T10:54:03.694558+00:00
+,benchmark,analytics,True,feature_summary,1,run_003,,1.5824929400005203,run_003.jsonl,49,parquet,benchmark,2026-11-27T10:54:07.142831+00:00
+,benchmark,analytics,True,feature_summary,2,run_003,,1.6262240989999555,run_003.jsonl,50,parquet,benchmark,2026-11-27T10:54:08.769210+00:00
+,benchmark,analytics,True,feature_summary,3,run_003,,1.5656513750000158,run_003.jsonl,51,parquet,benchmark,2026-11-27T10:54:10.334993+00:00
+,benchmark,analytics,True,feature_summary,4,run_003,,1.8235125150004023,run_003.jsonl,52,parquet,benchmark,2026-11-27T10:54:12.158724+00:00
+,benchmark,analytics,True,feature_summary,5,run_003,,1.5430652579998423,run_003.jsonl,53,parquet,benchmark,2026-11-27T10:54:13.702024+00:00
+1.5824929400005203,benchmark,analytics_summary,True,feature_summary,,run_003,"[1.5824929400005203, 1.6262240989999555, 1.5656513750000158, 1.8235125150004023, 1.5430652579998423]",,run_003.jsonl,54,parquet,benchmark,2026-11-27T10:54:13.702151+00:00
+,benchmark,analytics,True,correlation,1,run_003,,1.4531783099992026,run_003.jsonl,55,parquet,benchmark,2026-11-27T10:54:16.955153+00:00
+,benchmark,analytics,True,correlation,2,run_003,,1.6899369889997615,run_003.jsonl,56,parquet,benchmark,2026-11-27T10:54:18.645313+00:00
+,benchmark,analytics,True,correlation,3,run_003,,1.4381494890003523,run_003.jsonl,57,parquet,benchmark,2026-11-27T10:54:20.083689+00:00
+,benchmark,analytics,True,correlation,4,run_003,,1.4355448710011842,run_003.jsonl,58,parquet,benchmark,2026-11-27T10:54:21.519936+00:00
+,benchmark,analytics,True,correlation,5,run_003,,1.294196777000252,run_003.jsonl,59,parquet,benchmark,2026-11-27T10:54:22.814302+00:00
+1.4381494890003523,benchmark,analytics_summary,True,correlation,,run_003,"[1.4531783099992026, 1.6899369889997615, 1.4381494890003523, 1.4355448710011842, 1.294196777000252]",,run_003.jsonl,60,parquet,benchmark,2026-11-27T10:54:22.814480+00:00

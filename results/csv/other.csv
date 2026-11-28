@@ -1,0 +1,3 @@
+﻿expected_rows,iceberg_rows,mode,operation,parquet_rows,passed,run_id,source_file,source_line,systems_iceberg_distinct_ids,systems_iceberg_probability_avg,systems_iceberg_probability_sum,systems_iceberg_rows,systems_parquet_distinct_ids,systems_parquet_probability_avg,systems_parquet_probability_sum,systems_parquet_rows,test_type,timestamp_utc
+1117957,1117957,init,init,1117957,True,run_001,run_001.jsonl,1,,,,,,,,,other,2026-11-27T10:52:30.020183+00:00
+,,validate,validation,,True,run_002,run_002.jsonl,1,1117957,0.5044803243774407,563987.3100000306,1117957,1117957,0.504480324377445,563987.3100000353,1117957,other,2026-11-27T10:52:58.784810+00:00

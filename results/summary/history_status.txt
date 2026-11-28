@@ -1,2 +1,2 @@
-Belum ditemukan record benchmark history.
-Jalankan benchmark_history.py terlebih dahulu.
+Ditemukan 1 record yang berkaitan dengan history.
+Perlu pemeriksaan struktur record sebelum membuat ringkasan history.
